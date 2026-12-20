@@ -167,3 +167,32 @@ La API ya contempla el alta de pedidos autenticados desde el portal y la adminis
 
 ## Fuera del MVP
 Facturación AFIP, contabilidad, compras/proveedores, costos completos, nómina, CRM, multiempresa, automatizaciones complejas y aplicación móvil nativa.
+
+
+## Implementación añadida: inventario, producción y portal
+
+### Inventario
+- Materiales con código, nombre y unidad.
+- Saldos separados para materiales y variantes terminadas.
+- Libro de movimientos con delta firmado, tipo, referencia, observación, usuario y fecha.
+- Entradas y salidas reciben cantidad positiva; el backend aplica el signo. Ajustes usan diferencia positiva o negativa explícita.
+- Se rechazan saldos negativos y se serializan escrituras por artículo mediante bloqueo transaccional.
+
+### Producción
+- Órdenes con código y renglones de variante/cantidad objetivo.
+- Asignaciones a usuarios EMPLOYEE y partes diarios por asignación/fecha.
+- El empleado solo puede informar su propia asignación.
+- ADMIN/SUPERVISOR aprueba cada parte una sola vez. La cantidad aprobada no puede superar la informada y genera movimiento PRODUCTION_IN al stock terminado.
+
+### Portal web
+- Login JWT, persistencia local del token y cierre de sesión.
+- Panel para administración/supervisión, catálogo y pedidos del cliente, e interfaz de empleado para asignaciones y parte diario.
+- Es una primera interfaz operativa; algunas operaciones aún requieren IDs y los permisos siempre se validan en backend.
+
+### Pendientes explícitos
+- Migraciones Alembic para tablas y ENUM nuevos.
+- Planificación automática de demanda confirmada menos stock disponible y relación entre órdenes de producción y pedidos originales.
+- Reserva de stock y entregas.
+- Recetas/BOM para consumo automático de materiales.
+- Carrito multiartículo y administración de clientes/empleados desde UI.
+- Pruebas automatizadas y despliegue validado.
