@@ -7,7 +7,9 @@ from sqlalchemy import select
 from app.api.auth import router as auth_router
 from app.api.catalog import router as catalog_router
 from app.api.customers import router as customers_router
-from app.api.orders import router as orders_router\nfrom app.api.inventory import router as inventory_router\nfrom app.api.production import router as production_router
+from app.api.orders import router as orders_router
+from app.api.inventory import router as inventory_router
+from app.api.production import router as production_router
 from app.core.config import settings
 from app.core.security import hash_password
 from app.db.session import SessionLocal, engine
@@ -15,7 +17,9 @@ from app.models.base import Base
 from app.models.user import User, UserRole
 import app.models.user  # noqa: F401 - registra los modelos en metadata
 import app.models.catalog  # noqa: F401 - registra los modelos en metadata
-import app.models.orders  # noqa: F401 - registra los modelos en metadata\nimport app.models.inventory  # noqa: F401 - registra los modelos en metadata\nimport app.models.production  # noqa: F401 - registra los modelos en metadata
+import app.models.orders  # noqa: F401 - registra los modelos en metadata
+import app.models.inventory  # noqa: F401 - registra los modelos en metadata
+import app.models.production  # noqa: F401 - registra los modelos en metadata
 
 
 @asynccontextmanager
@@ -58,7 +62,9 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(catalog_router, prefix="/api/v1")
 app.include_router(customers_router, prefix="/api/v1")
-app.include_router(orders_router, prefix="/api/v1")\napp.include_router(inventory_router, prefix="/api/v1")\napp.include_router(production_router, prefix="/api/v1")
+app.include_router(orders_router, prefix="/api/v1")
+app.include_router(inventory_router, prefix="/api/v1")
+app.include_router(production_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["health"])
