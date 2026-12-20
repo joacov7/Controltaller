@@ -40,6 +40,8 @@ async def create_user(
         role = UserRole(data.role)
     except ValueError:
         raise HTTPException(status_code=422, detail="Rol inválido")
+    if role == UserRole.CUSTOMER:
+        raise HTTPException(status_code=422, detail="Los clientes deben crearse desde /customers para generar su perfil comercial")
     user = User(email=email, full_name=data.full_name.strip(), password_hash=hash_password(data.password), role=role)
     db.add(user)
     await db.commit()
