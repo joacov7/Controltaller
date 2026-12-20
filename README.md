@@ -1,61 +1,45 @@
 # ControlTaller
 
-Sistema web para talleres y pequeños fabricantes: pedidos de clientes, catálogo con variantes, inventario de insumos y productos terminados, y registro diario de producción por empleado.
+Sistema web para talleres y pequeños fabricantes: catálogo con variantes, clientes y pedidos, inventario de insumos/productos terminados y registro diario de producción por empleado.
 
-## Estado actual
+## Estado de implementación
 
-Primera base técnica en construcción. Ya están preparados:
-- API FastAPI y configuración Docker Compose con PostgreSQL.
-- Modelo inicial de usuarios y roles: `ADMIN`, `SUPERVISOR`, `EMPLOYEE`, `CUSTOMER`.
-- Autenticación con contraseñas hasheadas (Argon2) y tokens JWT.
-- Creación inicial del administrador mediante variables de entorno.
-- Endpoint para que un administrador cree usuarios.
-- Interfaz inicial del panel (todavía estática).
+Implementado en la API:
+- Base técnica FastAPI + PostgreSQL, usuarios y roles ADMIN, SUPERVISOR, EMPLOYEE, CUSTOMER, autenticación JWT y hash Argon2.
+- Catálogo de productos y variantes con SKU.
+- Clientes y pedidos comerciales, con precio y datos del artículo congelados en cada renglón.
+- Inventario de materiales e insumos y de productos terminados por variante.
+- Movimientos de entrada, salida, ajuste y entrada por producción aprobada, con usuario, fecha, referencia y observación.
+- Órdenes de producción, asignaciones a empleados y partes diarios; la supervisión aprueba cantidades y la aprobación acredita stock terminado.
+- Portal web con inicio de sesión, panel de gestión, catálogo y pedidos del cliente, vistas de pedidos, inventario y producción.
 
-Todavía no están implementados los módulos operativos de pedidos, variantes, inventario ni producción. La API aún necesita migraciones Alembic y pruebas automatizadas antes de considerarse lista para producción.
+## Reglas y límites actuales
+- Los pedidos no reservan ni descuentan stock al crearse o confirmarse. La reserva y la planificación automática de faltantes quedan pendientes.
+- La creación de órdenes de producción todavía es manual y no consolida automáticamente la demanda de varios pedidos.
+- La producción aprobada suma unidades al inventario de la variante. La carga diaria no mueve stock hasta la aprobación.
+- No se descuenta automáticamente materia prima: todavía no existe receta/BOM por variante. Las salidas de materiales se cargan manualmente.
+- No están implementadas entregas, devoluciones, ubicaciones múltiples ni compras/proveedores.
+- El portal permite al cliente consultar catálogo, generar pedidos de una unidad por variante y ver su historial. El carrito de múltiples artículos y edición de cuenta quedan pendientes.
+- Algunas operaciones administrativas avanzadas (por ejemplo, ajustes con diferencia explícita y alta de usuarios internos) se realizan mediante API.
 
 ## Inicio local
-
-1. Copiar `.env.example` a `.env`.
-2. Cambiar obligatoriamente `POSTGRES_PASSWORD`, `JWT_SECRET` e `INITIAL_ADMIN_PASSWORD`.
-3. Ejecutar:
-
-```bash
-docker compose up --build
-```
-
+1. Copiar .env.example a .env.
+2. Cambiar obligatoriamente POSTGRES_PASSWORD, JWT_SECRET e INITIAL_ADMIN_PASSWORD.
+3. Ejecutar: docker compose up --build
 4. API: http://localhost:8000
 5. Documentación interactiva: http://localhost:8000/docs
 6. Salud: http://localhost:8000/health
+7. Frontend Vite: http://localhost:5173
 
-En entorno `development`, las tablas iniciales se crean automáticamente al iniciar la API. En producción se deben gestionar con migraciones, no con `create_all`.
+En entorno development, las tablas se crean automáticamente al iniciar la API. En producción se deben gestionar con migraciones Alembic; los cambios de modelos aún requieren migraciones versionadas antes de un despliegue productivo.
 
-## Primeros endpoints
+## Endpoints principales
+- Auth: POST /api/v1/auth/login, GET /api/v1/auth/me, POST /api/v1/auth/users.
+- Catálogo: GET /api/v1/catalog, operaciones de productos y variantes.
+- Clientes: GET/POST /api/v1/customers, GET /api/v1/customers/me.
+- Pedidos: POST /api/v1/customer/orders, GET /api/v1/customer/orders, GET /api/v1/orders, GET /api/v1/orders/{id}, PATCH /api/v1/orders/{id}/status.
+- Inventario: GET /api/v1/inventory/materials, POST /api/v1/inventory/materials, GET /api/v1/inventory/balances, GET /api/v1/inventory/movements, movimientos y ajustes por material o variante.
+- Producción: POST/GET /api/v1/production/orders, POST /api/v1/production/orders/{id}/release, POST/GET /api/v1/production/assignments, POST/GET /api/v1/production/daily-entries, POST /api/v1/production/daily-entries/{id}/review.
 
-- `POST /api/v1/auth/login`: inicia sesión y devuelve un JWT.
-- `GET /api/v1/auth/me`: devuelve el usuario autenticado.
-- `POST /api/v1/auth/users`: crea usuarios internos; requiere rol `ADMIN`.
-- `GET /api/v1/catalog`: catálogo público de productos y variantes activos.
-- `GET/POST /api/v1/products`: consulta y alta de productos; requiere `ADMIN` o `SUPERVISOR`.
-- `POST /api/v1/products/{id}/variants`: alta de variante con SKU único.
-- `PATCH /api/v1/variants/{id}`: actualización de variante.
-- `GET/POST /api/v1/customers`: listado y alta de clientes; requiere `ADMIN` o `SUPERVISOR`.
-- `GET /api/v1/customers/me`: perfil del cliente autenticado.
-- `POST /api/v1/customer/orders`: crea un pedido desde la cuenta del cliente.
-- `GET /api/v1/customer/orders`: historial privado del cliente.
-- `GET /api/v1/orders`: listado administrativo (últimos 200); requiere `ADMIN` o `SUPERVISOR`.
-- `GET /api/v1/orders/{id}`: detalle con control de propiedad para clientes.
-- `PATCH /api/v1/orders/{id}/status`: confirma o cancela pedidos; requiere `ADMIN` o `SUPERVISOR`.
-
-Ejemplo de inicio de sesión:
-
-```json
-{
-  "email": "admin@example.com",
-  "password": "cambiar-esta-clave"
-}
-```
-
-## Documentación
-
-Ver [arquitectura y alcance](docs/architecture.md).
+## Validación pendiente
+Los cambios se subieron al repositorio, pero todavía no se ejecutaron Docker Compose, migraciones, pruebas automatizadas ni compilación TypeScript. No considerar esta versión validada ni lista para producción hasta completar esas verificaciones.
