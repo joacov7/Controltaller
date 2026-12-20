@@ -41,6 +41,11 @@ En entorno `development`, las tablas iniciales se crean automáticamente al inic
 - `PATCH /api/v1/variants/{id}`: actualización de variante.
 - `GET/POST /api/v1/customers`: listado y alta de clientes; requiere `ADMIN` o `SUPERVISOR`.
 - `GET /api/v1/customers/me`: perfil del cliente autenticado.
+- `POST /api/v1/customer/orders`: crea un pedido desde la cuenta del cliente.
+- `GET /api/v1/customer/orders`: historial privado del cliente.
+- `GET /api/v1/orders`: listado administrativo (últimos 200); requiere `ADMIN` o `SUPERVISOR`.
+- `GET /api/v1/orders/{id}`: detalle con control de propiedad para clientes.
+- `PATCH /api/v1/orders/{id}/status`: confirma o cancela pedidos; requiere `ADMIN` o `SUPERVISOR`.
 
 Ejemplo de inicio de sesión:
 
