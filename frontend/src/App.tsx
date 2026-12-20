@@ -17,7 +17,8 @@ export default function App() {
   const [materials, setMaterials] = useState<Row[]>([]);
   const [variants, setVariants] = useState<Row[]>([]);
   const [orders, setOrders] = useState<Row[]>([]);
-  const [production, setProduction] = useState<Row[]>([]);\n  const [orderItems, setOrderItems] = useState<Row[]>([]);
+  const [production, setProduction] = useState<Row[]>([]);
+  const [orderItems, setOrderItems] = useState<Row[]>([]);
   const [entries, setEntries] = useState<Row[]>([]);
   const [assignments, setAssignments] = useState<Row[]>([]);
   const [catalog, setCatalog] = useState<Row[]>([]);
