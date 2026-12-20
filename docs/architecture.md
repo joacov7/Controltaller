@@ -145,6 +145,18 @@ Supervisor: revisión y aprobación de partes diarios.
 - Backups de PostgreSQL y migraciones versionadas.
 - Tests para pedidos concurrentes, reserva/entrega, producción aprobada y permisos entre clientes.
 
+## Pedidos — primera implementación
+
+La API ya contempla el alta de pedidos autenticados desde el portal y la administración básica:
+- El cliente solo puede crear pedidos para su propio perfil.
+- Se agrupan renglones repetidos de una misma variante.
+- Se rechazan variantes inactivas o inexistentes.
+- El precio, SKU y nombres del producto/variante se copian al renglón para conservar el historial comercial.
+- El historial del cliente queda limitado a sus propios pedidos.
+- Administración y supervisión pueden consultar pedidos y confirmar o cancelar los que estén pendientes.
+- Las transiciones posteriores (planificación, producción, entrega) quedan reservadas a los siguientes módulos.
+- Todavía no se reserva ni descuenta stock al crear o confirmar pedidos; ese control se incorporará junto al módulo de inventario.
+
 ## Fases de implementación
 1. Base del proyecto, configuración, Docker, DB, migraciones y autenticación.
 2. Catálogo, variantes, clientes y portal.
