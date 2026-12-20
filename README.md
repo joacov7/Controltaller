@@ -1,16 +1,50 @@
 # ControlTaller
 
-Sistema liviano para talleres: catálogo web para clientes, pedidos, inventario de materiales y productos terminados, y control diario de producción por empleado.
+Sistema web para talleres y pequeños fabricantes: pedidos de clientes, catálogo con variantes, inventario de insumos y productos terminados, y registro diario de producción por empleado.
+
+## Estado actual
+
+Primera base técnica en construcción. Ya están preparados:
+- API FastAPI y configuración Docker Compose con PostgreSQL.
+- Modelo inicial de usuarios y roles: `ADMIN`, `SUPERVISOR`, `EMPLOYEE`, `CUSTOMER`.
+- Autenticación con contraseñas hasheadas (Argon2) y tokens JWT.
+- Creación inicial del administrador mediante variables de entorno.
+- Endpoint para que un administrador cree usuarios.
+- Interfaz inicial del panel (todavía estática).
+
+Todavía no están implementados los módulos operativos de pedidos, variantes, inventario ni producción. La API aún necesita migraciones Alembic y pruebas automatizadas antes de considerarse lista para producción.
+
+## Inicio local
+
+1. Copiar `.env.example` a `.env`.
+2. Cambiar obligatoriamente `POSTGRES_PASSWORD`, `JWT_SECRET` e `INITIAL_ADMIN_PASSWORD`.
+3. Ejecutar:
+
+```bash
+docker compose up --build
+```
+
+4. API: http://localhost:8000
+5. Documentación interactiva: http://localhost:8000/docs
+6. Salud: http://localhost:8000/health
+
+En entorno `development`, las tablas iniciales se crean automáticamente al iniciar la API. En producción se deben gestionar con migraciones, no con `create_all`.
+
+## Primeros endpoints
+
+- `POST /api/v1/auth/login`: inicia sesión y devuelve un JWT.
+- `GET /api/v1/auth/me`: devuelve el usuario autenticado.
+- `POST /api/v1/auth/users`: crea usuarios; requiere rol `ADMIN`.
+
+Ejemplo de inicio de sesión:
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "cambiar-esta-clave"
+}
+```
 
 ## Documentación
-Ver [Arquitectura técnica](docs/architecture.md) para alcance, reglas de negocio, modelo de dominio, API y fases.
 
-## Estado
-En etapa de diseño e implementación inicial. Las decisiones de producto están documentadas; no hay aún un MVP funcional.
-
-## Principios
-- Monolito modular, API REST.
-- PostgreSQL como fuente de verdad.
-- Trazabilidad de pedidos, producción y movimientos de inventario.
-- Variantes con SKU propio.
-- Seguridad y permisos aplicados en backend.
+Ver [arquitectura y alcance](docs/architecture.md).
