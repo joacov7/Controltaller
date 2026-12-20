@@ -64,6 +64,23 @@ async def release_order(order_id: int, db: AsyncSession = Depends(get_db),
     return order
 
 
+@router.get("/order-items")
+async def list_production_order_items(db: AsyncSession = Depends(get_db),
+                                      _: User = Depends(require_roles(*MANAGERS))):
+    rows = (await db.execute(
+        select(ProductionOrderItem, ProductionOrder, ProductVariant)
+        .join(ProductionOrder, ProductionOrder.id == ProductionOrderItem.production_order_id)
+        .join(ProductVariant, ProductVariant.id == ProductionOrderItem.variant_id)
+        .order_by(ProductionOrder.id.desc(), ProductionOrderItem.id)
+    )).all()
+    return [{
+        "id": item.id, "production_order_id": order.id, "order_code": order.code,
+        "order_status": order.status.value, "variant_id": variant.id,
+        "sku": variant.sku, "variant_name": variant.name,
+        "target_quantity": item.target_quantity,
+    } for item, order, variant in rows]
+
+
 @router.post("/assignments", response_model=AssignmentRead, status_code=201)
 async def create_assignment(data: AssignmentCreate, db: AsyncSession = Depends(get_db),
                             _: User = Depends(require_roles(*MANAGERS))):
