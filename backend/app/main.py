@@ -1,21 +1,45 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import select
+
+from app.api.auth import router as auth_router
+from app.core.config import settings
+from app.core.security import hash_password
+from app.db.session import SessionLocal, engine
+from app.models.base import Base
+from app.models.user import User, UserRole
+import app.models.user  # noqa: F401 - registra los modelos en metadata
 
 
-class Settings(BaseSettings):
-    app_name: str = "ControlTaller API"
-    environment: str = "development"
-    frontend_origin: str = "http://localhost:5173"
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Conveniencia para desarrollo local. En producción se deben ejecutar migraciones Alembic.
+    if settings.environment == "development":
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+    if settings.initial_admin_email and settings.initial_admin_password:
+        async with SessionLocal() as session:
+            email = settings.initial_admin_email.strip().lower()
+            existing = await session.scalar(select(User).where(User.email == email))
+            if existing is None:
+                session.add(User(
+                    email=email,
+                    full_name="Administrador",
+                    password_hash=hash_password(settings.initial_admin_password),
+                    role=UserRole.ADMIN,
+                ))
+                await session.commit()
+    yield
+    await engine.dispose()
 
-
-settings = Settings()
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.1.0",
+    version="0.2.0",
     description="API para pedidos, inventario y producción de talleres.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -26,6 +50,8 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+app.include_router(auth_router, prefix="/api/v1")
+
 
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
@@ -34,4 +60,4 @@ async def health() -> dict[str, str]:
 
 @app.get("/api/v1", tags=["meta"])
 async def api_root() -> dict[str, str]:
-    return {"name": settings.app_name, "version": "0.1.0"}
+    return {"name": settings.app_name, "version": "0.2.0"}
