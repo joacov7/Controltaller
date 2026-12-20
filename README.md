@@ -34,7 +34,13 @@ En entorno `development`, las tablas iniciales se crean automáticamente al inic
 
 - `POST /api/v1/auth/login`: inicia sesión y devuelve un JWT.
 - `GET /api/v1/auth/me`: devuelve el usuario autenticado.
-- `POST /api/v1/auth/users`: crea usuarios; requiere rol `ADMIN`.
+- `POST /api/v1/auth/users`: crea usuarios internos; requiere rol `ADMIN`.
+- `GET /api/v1/catalog`: catálogo público de productos y variantes activos.
+- `GET/POST /api/v1/products`: consulta y alta de productos; requiere `ADMIN` o `SUPERVISOR`.
+- `POST /api/v1/products/{id}/variants`: alta de variante con SKU único.
+- `PATCH /api/v1/variants/{id}`: actualización de variante.
+- `GET/POST /api/v1/customers`: listado y alta de clientes; requiere `ADMIN` o `SUPERVISOR`.
+- `GET /api/v1/customers/me`: perfil del cliente autenticado.
 
 Ejemplo de inicio de sesión:
 
