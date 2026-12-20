@@ -82,6 +82,16 @@ async def create_assignment(data: AssignmentCreate, db: AsyncSession = Depends(g
     return assignment
 
 
+@router.get("/assignments", response_model=list[AssignmentRead])
+async def list_assignments(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    query = select(ProductionAssignment).order_by(ProductionAssignment.id.desc())
+    if user.role == UserRole.EMPLOYEE:
+        query = query.where(ProductionAssignment.employee_id == user.id)
+    elif user.role not in MANAGERS:
+        raise HTTPException(status_code=403, detail="No tenés permisos")
+    return (await db.execute(query.limit(300))).scalars().all()
+
+
 @router.post("/daily-entries", response_model=DailyEntryRead, status_code=201)
 async def submit_daily_entry(data: DailyEntryCreate, user: User = Depends(get_current_user),
                              db: AsyncSession = Depends(get_db)):
