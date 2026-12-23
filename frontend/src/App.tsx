@@ -30,6 +30,31 @@ export default function App() {
   const [entry, setEntry] = useState({assignment_id:"",production_date:new Date().toISOString().slice(0,10),reported_quantity:"1"});
 
   const api = useCallback(async <T,>(path:string, options:RequestInit={}):Promise<T> => {
+    if (token === "demo-token") {
+      const data: Record<string, unknown> = {
+        "/auth/me": {id:1,full_name:"María López",email:"demo@controltaller.app",role:"ADMIN"},
+        "/production/assignments": [{id:21,assigned_quantity:80,employee_id:3}],
+        "/inventory/balances": [
+          {id:1,item_type:"MATERIAL",code:"AC-304",name:"Acero inoxidable 304",unit:"kg",quantity:"125.500"},
+          {id:2,item_type:"MATERIAL",code:"MNG-01",name:"Mangos de madera",unit:"unidad",quantity:"240"},
+          {id:3,item_type:"VARIANT",code:"MATE-INOX-N",name:"Mate acero negro",unit:"unidad",quantity:"36"},
+          {id:4,item_type:"VARIANT",code:"MATE-INOX-CR",name:"Mate acero crudo",unit:"unidad",quantity:"52"}
+        ],
+        "/inventory/materials": [{id:1,code:"AC-304",name:"Acero inoxidable 304",unit:"kg"},{id:2,code:"MNG-01",name:"Mangos de madera",unit:"unidad"}],
+        "/orders": [
+          {id:1042,customer_id:8,status:"CONFIRMED",total:"385000",created_at:"2026-12-22"},
+          {id:1041,customer_id:5,status:"PENDING_REVIEW",total:"192500",created_at:"2026-12-22"},
+          {id:1040,customer_id:2,status:"IN_PRODUCTION",total:"520000",created_at:"2026-12-21"}
+        ],
+        "/production/orders": [{id:71,code:"OP-0071",status:"IN_PROGRESS",created_at:"2026-12-22"},{id:70,code:"OP-0070",status:"DRAFT",created_at:"2026-12-21"}],
+        "/production/daily-entries": [{id:301,assignment_id:21,production_date:"2026-12-23",reported_quantity:"24",status:"SUBMITTED"},{id:300,assignment_id:20,production_date:"2026-12-22",reported_quantity:"18",status:"APPROVED"}],
+        "/catalog": [{id:1,name:"Mate de acero inoxidable",description:"Línea térmica de acero",variants:[{id:11,name:"Negro",sku:"MATE-INOX-N",price:"12500"},{id:12,name:"Crudo",sku:"MATE-INOX-CR",price:"11900"}]},{id:2,name:"Mate clásico",description:"Terminación artesanal",variants:[{id:13,name:"Madera clara",sku:"MATE-CLA-M",price:"9800"}]}],
+        "/production/order-items": [{id:91,production_order_id:71,order_code:"OP-0071",order_status:"IN_PROGRESS",variant_id:11,sku:"MATE-INOX-N",variant_name:"Negro",target_quantity:"100"},{id:90,production_order_id:70,order_code:"OP-0070",order_status:"DRAFT",variant_id:12,sku:"MATE-INOX-CR",variant_name:"Crudo",target_quantity:"60"}],
+        "/customer/orders": [{id:1042,status:"CONFIRMED",total:"385000",created_at:"2026-12-22"}]
+      };
+      if (options.method && options.method !== "GET") return {id:999,status:"OK"} as T;
+      return (data[path] ?? []) as T;
+    }
     const res = await fetch(`${API}/api/v1${path}`, { ...options, headers:{"Content-Type":"application/json", ...(token?{Authorization:`Bearer ${token}`}:{}), ...options.headers} });
     const body = await res.json().catch(()=>({}));
     if (!res.ok) throw new Error(body.detail || "Error de conexión con la API");
@@ -66,15 +91,20 @@ export default function App() {
   async function login(e:FormEvent){
     e.preventDefault();setBusy(true);setError("");
     try {
-      const result=await api<{access_token:string;user:User}>("/auth/login",{method:"POST",body:JSON.stringify({email,password})});
-      localStorage.setItem("ct_token",result.access_token);setToken(result.access_token);setUser(result.user);
+      if (email.trim().toLowerCase()==="demo@controltaller.app" && password==="demo1234") {
+        localStorage.setItem("ct_token","demo-token");setToken("demo-token");
+        setUser({id:1,full_name:"María López",email:"demo@controltaller.app",role:"ADMIN"});
+      } else {
+        const result=await api<{access_token:string;user:User}>("/auth/login",{method:"POST",body:JSON.stringify({email,password})});
+        localStorage.setItem("ct_token",result.access_token);setToken(result.access_token);setUser(result.user);
+      }
     } catch(err){setError(err instanceof Error?err.message:"No se pudo ingresar");}
     finally{setBusy(false);}
   }
 
   if(!token || !user) return <main className="login-screen"><form className="login-card" onSubmit={login}>
     <div className="brand-mark">CT</div><span className="eyebrow">GESTIÓN DE PRODUCCIÓN</span><h1>ControlTaller</h1>
-    <p>Ingresá con tu usuario y contraseña.</p><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
+    <p>Ingresá con tu usuario y contraseña.</p><div className="demo-credentials"><strong>Demo de muestra</strong><span>demo@controltaller.app</span><span>Clave: demo1234</span></div><label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
     <label>Contraseña<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>
     {error&&<div className="error">{error}</div>}<button disabled={busy}>{busy?"Ingresando...":"Ingresar"}</button>
   </form></main>;
@@ -85,8 +115,8 @@ export default function App() {
     <nav>{nav.filter(([id])=>manager||user.role==="CUSTOMER"&&["dashboard","orders"].includes(id)||user.role==="EMPLOYEE"&&["dashboard","production"].includes(id)).map(([id,label,Icon])=><button key={id} className={page===id?"nav-item active":"nav-item"} onClick={()=>setPage(id)}><Icon size={17}/>{label}</button>)}</nav>
     <div className="sidebar-footer"><strong>{user.full_name}</strong><span>{user.role}</span><button className="logout" onClick={logout}><LogOut size={15}/> Cerrar sesión</button></div>
   </aside><section className="content">
-    <header className="topbar"><div><span className="eyebrow">PANEL DE CONTROL</span><h1>{nav.find(x=>x[0]===page)?.[1]}</h1></div><div className="header-actions"><span className="user-chip">{user.role}</span><button className="icon-button" onClick={()=>void load()}><RefreshCw size={17}/></button></div></header>
-    {error&&<div className="error banner">{error}</div>}
+    <header className="topbar"><div><span className="eyebrow">PANEL DE CONTROL {token==="demo-token"&&" · DEMOSTRACIÓN"}</span><h1>{nav.find(x=>x[0]===page)?.[1]}</h1></div><div className="header-actions"><span className="user-chip">{user.role}</span><button className="icon-button" onClick={()=>void load()}><RefreshCw size={17}/></button></div></header>
+    {token==="demo-token"&&<div className="demo-banner">MODO DEMOSTRACIÓN · Datos ficticios. Las operaciones no se guardan.</div>}{error&&<div className="error banner">{error}</div>}
     {page==="dashboard"&&user.role==="CUSTOMER"&&<><Section title="Catálogo" subtitle="Seleccioná una variante para realizar tu pedido."/><div className="catalog-grid">{catalog.map(p=><article className="catalog-card" key={p.id}><h3>{p.name}</h3><p>{p.description}</p>{(p.variants||[]).map((v:Row)=><div className="catalog-variant" key={v.id}><span>{v.name} · {v.sku} · $ {v.price}</span><button className="small-button" onClick={()=>void run(()=>api("/customer/orders",{method:"POST",body:JSON.stringify({items:[{variant_id:v.id,quantity:1}]})}))}>Pedir 1</button></div>)}</article>)}</div></>}
     {page==="dashboard"&&user.role!=="CUSTOMER"&&<><section className="welcome"><div><span className="eyebrow light">CONTROL DE OPERACIONES</span><h2>Todo el taller,<br/>en un solo lugar.</h2><p>Pedidos, inventario y producción conectados.</p></div><Factory size={70}/></section><div className="stats-grid"><Stat label="Pedidos" value={orders.length}/><Stat label="Materiales" value={materials.length}/><Stat label="Órdenes" value={production.length}/><Stat label="Partes pendientes" value={entries.filter(x=>x.status==="SUBMITTED").length}/></div></>}
     {page==="orders"&&(user.role==="CUSTOMER"?<><Section title="Mis pedidos" subtitle="Historial de pedidos enviados."/><Table rows={myOrders} cols={[["Pedido","id"],["Estado","status"],["Total","total"],["Fecha","created_at"]]}/></>:<><Section title="Pedidos recibidos" subtitle="Pedidos comerciales de clientes."/><Table rows={orders} cols={[["Pedido","id"],["Cliente","customer_id"],["Estado","status"],["Total","total"],["Fecha","created_at"]]}/></>)}
