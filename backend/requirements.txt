@@ -6,3 +6,4 @@ asyncpg==0.30.0
 alembic==1.16.1
 pwdlib[argon2]==0.2.1
 PyJWT==2.10.1
+psycopg[binary]==3.2.9
