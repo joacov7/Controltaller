@@ -1,3 +1,4 @@
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -25,33 +26,58 @@ import app.models.orders  # noqa: F401
 import app.models.inventory  # noqa: F401
 import app.models.production  # noqa: F401
 
+logger = logging.getLogger("controltaller.startup")
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    logger.info(
+        "ControlTaller startup: vercel_env=%s environment=%s",
+        os.getenv("VERCEL_ENV", "unset"),
+        settings.environment,
+    )
+
     # Preview only: apply reviewed Alembic migrations before bootstrapping the
     # initial administrator. Production migrations remain an explicit operation.
     if os.getenv("VERCEL_ENV") == "preview":
-        backend_dir = Path(__file__).resolve().parents[1]
-        alembic_config = Config(str(backend_dir / "alembic.ini"))
-        alembic_config.set_main_option("script_location", str(backend_dir / "alembic"))
-        command.upgrade(alembic_config, "head")
+        try:
+            backend_dir = Path(__file__).resolve().parents[1]
+            alembic_config = Config(str(backend_dir / "alembic.ini"))
+            alembic_config.set_main_option("script_location", str(backend_dir / "alembic"))
+            logger.info("ControlTaller startup: beginning preview Alembic upgrade")
+            command.upgrade(alembic_config, "head")
+            logger.info("ControlTaller startup: preview Alembic upgrade completed")
+        except Exception:
+            logger.exception("ControlTaller startup failed during Alembic migration")
+            raise
 
-    # create_all se reserva para desarrollo local; producción debe usar Alembic.
     if settings.environment == "development":
-        async with engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+        except Exception:
+            logger.exception("ControlTaller startup failed during development schema creation")
+            raise
+
     if settings.initial_admin_email and settings.initial_admin_password:
-        async with SessionLocal() as session:
-            email = settings.initial_admin_email.strip().lower()
-            existing = await session.scalar(select(User).where(User.email == email))
-            if existing is None:
-                session.add(User(
-                    email=email,
-                    full_name="Administrador",
-                    password_hash=hash_password(settings.initial_admin_password),
-                    role=UserRole.ADMIN,
-                ))
-                await session.commit()
+        try:
+            async with SessionLocal() as session:
+                email = settings.initial_admin_email.strip().lower()
+                existing = await session.scalar(select(User).where(User.email == email))
+                if existing is None:
+                    session.add(User(
+                        email=email,
+                        full_name="Administrador",
+                        password_hash=hash_password(settings.initial_admin_password),
+                        role=UserRole.ADMIN,
+                    ))
+                    await session.commit()
+            logger.info("ControlTaller startup: initial admin check completed")
+        except Exception:
+            logger.exception("ControlTaller startup failed during initial admin bootstrap")
+            raise
+
+    logger.info("ControlTaller startup completed")
     yield
 
 
