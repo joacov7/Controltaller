@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     app_name: str = "ControlTaller API"
     environment: str = "development"
     frontend_origin: str = "http://localhost:5173"
-    database_url: str = "postgresql+asyncpg://controltaller:controltaller@localhost:5432/controltaller"
+    database_url: str = "postgresql+psycopg://controltaller:controltaller@localhost:5432/controltaller"
     database_url_unpooled: str | None = None
     jwt_secret: str = "CHANGE-ME-IN-ENVIRONMENT"
     jwt_algorithm: str = "HS256"
@@ -19,9 +19,9 @@ class Settings(BaseSettings):
     def normalize_async_url(value: str) -> str:
         url = value.strip()
         if url.startswith("postgres://"):
-            return "postgresql+asyncpg://" + url[len("postgres://"):]
+            return "postgresql+psycopg://" + url[len("postgres://"): ]
         if url.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + url[len("postgresql://"):]
+            return "postgresql+psycopg://" + url[len("postgresql://"): ]
         return url
 
     @property
