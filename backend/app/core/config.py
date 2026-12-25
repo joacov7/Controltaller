@@ -37,13 +37,17 @@ class Settings(BaseSettings):
 
     @property
     def migration_database_url(self) -> str:
-        url = self.database_url_unpooled or self.database_url
+        # Alembic uses a synchronous SQLAlchemy engine. Explicitly select
+        # psycopg 3; the bare postgresql:// URL defaults to psycopg2.
+        url = (self.database_url_unpooled or self.database_url).strip()
         if url.startswith("postgres://"):
-            return "postgresql://" + url[len("postgres://"):]
-        if url.startswith("postgresql+psycopg://"):
-            return "postgresql://" + url[len("postgresql+psycopg://"):]
+            return "postgresql+psycopg://" + url[len("postgres://"):]
+        if url.startswith("postgresql://"):
+            return "postgresql+psycopg://" + url[len("postgresql://"):]
         if url.startswith("postgresql+asyncpg://"):
-            return "postgresql://" + url[len("postgresql+asyncpg://"):]
+            return "postgresql+psycopg://" + url[len("postgresql+asyncpg://"):]
+        if url.startswith("postgresql+psycopg://"):
+            return url
         return url
 
     @property
