@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     frontend_origin: str = "http://localhost:5173"
     database_url: str = "postgresql+asyncpg://controltaller:controltaller@localhost:5432/controltaller"
+    database_url_unpooled: str | None = None
     jwt_secret: str = "CHANGE-ME-IN-ENVIRONMENT"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
@@ -14,15 +15,23 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    @property
-    def async_database_url(self) -> str:
-        """Normalize provider URLs for SQLAlchemy's asyncpg driver."""
-        url = self.database_url.strip()
+    @staticmethod
+    def normalize_async_url(value: str) -> str:
+        url = value.strip()
         if url.startswith("postgres://"):
             return "postgresql+asyncpg://" + url[len("postgres://"):]
         if url.startswith("postgresql://"):
             return "postgresql+asyncpg://" + url[len("postgresql://"):]
         return url
+
+    @property
+    def async_database_url(self) -> str:
+        return self.normalize_async_url(self.database_url)
+
+    @property
+    def migration_database_url(self) -> str:
+        url = self.database_url_unpooled or self.database_url
+        return url.replace("postgres://", "postgresql://", 1) if url.startswith("postgres://") else url.replace("postgresql+asyncpg://", "postgresql://", 1)
 
     @property
     def cors_origins(self) -> list[str]:
