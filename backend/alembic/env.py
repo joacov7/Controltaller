@@ -19,8 +19,7 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    url = settings.async_database_url
-    return url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    return settings.migration_database_url
 
 
 def run_migrations_offline() -> None:
