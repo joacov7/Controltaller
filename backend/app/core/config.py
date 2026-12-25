@@ -1,3 +1,4 @@
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -5,23 +6,29 @@ class Settings(BaseSettings):
     app_name: str = "ControlTaller API"
     environment: str = "development"
     frontend_origin: str = "http://localhost:5173"
-    database_url: str = "postgresql+psycopg://controltaller:controltaller@localhost:5432/controltaller"
-    database_url_unpooled: str | None = None
+    database_url: str = Field(
+        default="postgresql+psycopg://controltaller:controltaller@localhost:5432/controltaller",
+        validation_alias=AliasChoices("DATABASE_URL", "POSTGRES_URL"),
+    )
+    database_url_unpooled: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING"),
+    )
     jwt_secret: str = "CHANGE-ME-IN-ENVIRONMENT"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
     initial_admin_email: str | None = None
     initial_admin_password: str | None = None
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     @staticmethod
     def normalize_async_url(value: str) -> str:
         url = value.strip()
         if url.startswith("postgres://"):
-            return "postgresql+psycopg://" + url[len("postgres://"): ]
+            return "postgresql+psycopg://" + url[len("postgres://"):]
         if url.startswith("postgresql://"):
-            return "postgresql+psycopg://" + url[len("postgresql://"): ]
+            return "postgresql+psycopg://" + url[len("postgresql://"):]
         return url
 
     @property
@@ -31,7 +38,13 @@ class Settings(BaseSettings):
     @property
     def migration_database_url(self) -> str:
         url = self.database_url_unpooled or self.database_url
-        return url.replace("postgres://", "postgresql://", 1) if url.startswith("postgres://") else url.replace("postgresql+asyncpg://", "postgresql://", 1)
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://"):]
+        if url.startswith("postgresql+psycopg://"):
+            return "postgresql://" + url[len("postgresql+psycopg://"):]
+        if url.startswith("postgresql+asyncpg://"):
+            return "postgresql://" + url[len("postgresql+asyncpg://"):]
+        return url
 
     @property
     def cors_origins(self) -> list[str]:
