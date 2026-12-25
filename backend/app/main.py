@@ -15,16 +15,16 @@ from app.core.security import hash_password
 from app.db.session import SessionLocal, engine
 from app.models.base import Base
 from app.models.user import User, UserRole
-import app.models.user  # noqa: F401 - registra los modelos en metadata
-import app.models.catalog  # noqa: F401 - registra los modelos en metadata
-import app.models.orders  # noqa: F401 - registra los modelos en metadata
-import app.models.inventory  # noqa: F401 - registra los modelos en metadata
-import app.models.production  # noqa: F401 - registra los modelos en metadata
+import app.models.user  # noqa: F401
+import app.models.catalog  # noqa: F401
+import app.models.orders  # noqa: F401
+import app.models.inventory  # noqa: F401
+import app.models.production  # noqa: F401
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Conveniencia para desarrollo local. En producción se deben ejecutar migraciones Alembic.
+    # create_all se reserva para desarrollo local; producción debe usar Alembic.
     if settings.environment == "development":
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
@@ -41,7 +41,6 @@ async def lifespan(_: FastAPI):
                 ))
                 await session.commit()
     yield
-    await engine.dispose()
 
 
 app = FastAPI(
@@ -53,9 +52,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_origin],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
