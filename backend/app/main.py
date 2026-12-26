@@ -1,6 +1,12 @@
 from contextlib import asynccontextmanager
+import asyncio
+import hmac
+import os
 
-from fastapi import FastAPI, HTTPException, status
+from alembic import command
+from alembic.config import Config
+
+from fastapi import FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -91,3 +97,34 @@ async def readiness() -> dict[str, str]:
 @app.get("/api/v1", tags=["meta"])
 async def api_root() -> dict[str, str]:
     return {"name": settings.app_name, "version": "0.6.0"}
+
+
+@app.get("/__ops/migrate", include_in_schema=False)
+async def one_time_migration(token: str = Query(..., min_length=32)) -> dict[str, str]:
+    # Temporary Preview-only operator. Remove this endpoint immediately after use.
+    expected = os.getenv("MIGRATION_TOKEN", "")
+    if not expected or not hmac.compare_digest(token, expected):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    # Never run the initial migration over an existing/partially populated schema.
+    async with engine.connect() as connection:
+        state = await connection.execute(text(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'public' ORDER BY table_name"
+        ))
+        tables = [row[0] for row in state]
+    if "alembic_version" in tables:
+        async with engine.connect() as connection:
+            version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
+        if version == "0001_initial":
+            return {"status": "already_applied", "version": version}
+        raise HTTPException(status_code=409, detail="Existe una versión de esquema inesperada; no se modificó la base.")
+    if tables:
+        raise HTTPException(status_code=409, detail="La base contiene tablas sin historial Alembic; se canceló para proteger los datos.")
+
+    try:
+        await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
+    except Exception:
+        # Do not return database URLs, credentials, or raw exception details.
+        raise HTTPException(status_code=500, detail="La migración falló. Revisar logs; no se reintentó.")
+    return {"status": "migrated", "version": "0001_initial"}
