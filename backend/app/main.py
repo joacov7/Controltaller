@@ -65,17 +65,20 @@ async def readiness() -> dict[str, str]:
             )
             users_table, version_table = schema_objects.one()
             if users_table is None or version_table is None:
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail="Esquema pendiente: ejecutar alembic upgrade head.",
+                migration_version = None
+            else:
+                migration_version = await connection.scalar(
+                    text("SELECT version_num FROM alembic_version")
                 )
-            migration_version = await connection.scalar(
-                text("SELECT version_num FROM alembic_version")
-            )
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Base de datos no disponible",
+        )
+    if migration_version is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Esquema pendiente: ejecutar alembic upgrade head.",
         )
     if migration_version != "0001_initial":
         raise HTTPException(
