@@ -31,7 +31,7 @@ Implementado en la API:
 6. Salud: http://localhost:8000/health
 7. Frontend Vite: http://localhost:5173
 
-En entorno development, las tablas se crean automáticamente al iniciar la API. En producción se deben gestionar con migraciones Alembic; los cambios de modelos aún requieren migraciones versionadas antes de un despliegue productivo.
+En entorno development, las tablas se crean automáticamente al iniciar la API. En Vercel (Preview/Production) la API no ejecuta migraciones ni crea usuarios durante el arranque: las instancias serverless pueden iniciar en paralelo y repetidamente. Las migraciones se ejecutan como paso operativo independiente desde `backend` con `alembic upgrade head`. Después, el administrador inicial se crea una sola vez con `python scripts/bootstrap_admin.py`, usando `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD`. El endpoint `/health` comprueba que la API responde; `/ready` comprueba la conexión y la existencia de la tabla `users`. Los cambios de modelos requieren migraciones versionadas antes de desplegar.
 
 ## Endpoints principales
 - Auth: POST /api/v1/auth/login, GET /api/v1/auth/me, POST /api/v1/auth/users.
