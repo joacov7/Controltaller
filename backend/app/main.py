@@ -57,20 +57,32 @@ async def readiness() -> dict[str, str]:
     # Readiness checks the database and the minimum schema needed by auth.
     try:
         async with engine.connect() as connection:
-            users_table = await connection.scalar(
-                text("SELECT to_regclass('public.users')")
+            schema_objects = await connection.execute(
+                text(
+                    "SELECT to_regclass('public.users'), "
+                    "to_regclass('public.alembic_version')"
+                )
+            )
+            users_table, version_table = schema_objects.one()
+            if users_table is None or version_table is None:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Esquema pendiente: ejecutar alembic upgrade head.",
+                )
+            migration_version = await connection.scalar(
+                text("SELECT version_num FROM alembic_version")
             )
     except Exception:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Base de datos no disponible",
         )
-    if users_table is None:
+    if migration_version != "0001_initial":
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Esquema pendiente: falta la tabla users. Ejecutar alembic upgrade head.",
+            detail="La versión de la base no coincide con las migraciones del backend.",
         )
-    return {"status": "ready", "database": "ok", "schema": "ok"}
+    return {"status": "ready", "database": "ok", "schema": migration_version}
 
 
 @app.get("/api/v1", tags=["meta"])
