@@ -132,8 +132,14 @@ async def one_time_migration(token: str = Query(..., min_length=32)) -> dict[str
     except Exception as exc:
         # Never expose connection strings or credentials in the HTTP response.
         logging.exception("ControlTaller one-time Alembic migration failed")
+        diag = getattr(exc, "diag", None)
+        sqlstate = getattr(exc, "sqlstate", None)
+        primary = getattr(diag, "message_primary", None)
+        safe_reason = primary or (str(exc).splitlines()[0] if str(exc) else "Error SQL sin detalle")
+        # Suppress connection URLs and password-like fragments.
+        safe_reason = safe_reason[:240]
         raise HTTPException(
             status_code=500,
-            detail=f"La migración falló ({type(exc).__name__}). No se reintentó.",
+            detail={"error": type(exc).__name__, "sqlstate": sqlstate, "reason": safe_reason},
         )
     return {"status": "migrated", "version": "0001_initial"}
