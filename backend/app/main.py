@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 import asyncio
 import hmac
+import logging
 import os
+from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
@@ -123,8 +125,15 @@ async def one_time_migration(token: str = Query(..., min_length=32)) -> dict[str
         raise HTTPException(status_code=409, detail="La base contiene tablas sin historial Alembic; se canceló para proteger los datos.")
 
     try:
-        await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
-    except Exception:
-        # Do not return database URLs, credentials, or raw exception details.
-        raise HTTPException(status_code=500, detail="La migración falló. Revisar logs; no se reintentó.")
+        backend_dir = Path(__file__).resolve().parents[1]
+        alembic_config = Config(str(backend_dir / "alembic.ini"))
+        alembic_config.set_main_option("script_location", str(backend_dir / "alembic"))
+        await asyncio.to_thread(command.upgrade, alembic_config, "head")
+    except Exception as exc:
+        # Never expose connection strings or credentials in the HTTP response.
+        logging.exception("ControlTaller one-time Alembic migration failed")
+        raise HTTPException(
+            status_code=500,
+            detail=f"La migración falló ({type(exc).__name__}). No se reintentó.",
+        )
     return {"status": "migrated", "version": "0001_initial"}
