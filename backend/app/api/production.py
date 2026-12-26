@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_roles
@@ -84,13 +84,26 @@ async def list_production_order_items(db: AsyncSession = Depends(get_db),
 @router.post("/assignments", response_model=AssignmentRead, status_code=201)
 async def create_assignment(data: AssignmentCreate, db: AsyncSession = Depends(get_db),
                             _: User = Depends(require_roles(*MANAGERS))):
-    item = await db.get(ProductionOrderItem, data.production_order_item_id)
+    item = await db.scalar(
+        select(ProductionOrderItem)
+        .where(ProductionOrderItem.id == data.production_order_item_id)
+        .with_for_update()
+    )
     employee = await db.get(User, data.employee_id)
     if item is None or employee is None or employee.role != UserRole.EMPLOYEE or not employee.is_active:
         raise HTTPException(status_code=422, detail="Ítem de orden o empleado inválido")
     order = await db.get(ProductionOrder, item.production_order_id)
     if order.status not in (ProductionStatus.RELEASED, ProductionStatus.IN_PROGRESS):
         raise HTTPException(status_code=409, detail="La orden debe estar liberada")
+    assigned_total = await db.scalar(
+        select(func.coalesce(func.sum(ProductionAssignment.assigned_quantity), 0))
+        .where(ProductionAssignment.production_order_item_id == item.id)
+    )
+    if Decimal(str(assigned_total or 0)) + data.assigned_quantity > item.target_quantity:
+        raise HTTPException(
+            status_code=409,
+            detail="La cantidad asignada supera el objetivo de producción",
+        )
     assignment = ProductionAssignment(**data.model_dump())
     order.status = ProductionStatus.IN_PROGRESS
     db.add(assignment)
@@ -112,13 +125,26 @@ async def list_assignments(user: User = Depends(get_current_user), db: AsyncSess
 @router.post("/daily-entries", response_model=DailyEntryRead, status_code=201)
 async def submit_daily_entry(data: DailyEntryCreate, user: User = Depends(get_current_user),
                              db: AsyncSession = Depends(get_db)):
-    assignment = await db.get(ProductionAssignment, data.assignment_id)
+    assignment = await db.scalar(
+        select(ProductionAssignment)
+        .where(ProductionAssignment.id == data.assignment_id)
+        .with_for_update()
+    )
     if assignment is None:
         raise HTTPException(status_code=404, detail="Asignación no encontrada")
     if user.role == UserRole.EMPLOYEE and assignment.employee_id != user.id:
         raise HTTPException(status_code=403, detail="Solo podés informar tu propia asignación")
     if user.role not in (UserRole.EMPLOYEE, *MANAGERS):
         raise HTTPException(status_code=403, detail="No tenés permisos")
+    reported_total = await db.scalar(
+        select(func.coalesce(func.sum(DailyProductionEntry.reported_quantity), 0))
+        .where(DailyProductionEntry.assignment_id == assignment.id)
+    )
+    if Decimal(str(reported_total or 0)) + data.reported_quantity > assignment.assigned_quantity:
+        raise HTTPException(
+            status_code=409,
+            detail="La cantidad informada supera el saldo de la asignación",
+        )
     entry = DailyProductionEntry(**data.model_dump(), submitted_by=user.id)
     db.add(entry)
     await db.commit()
@@ -144,8 +170,24 @@ async def review_daily_entry(entry_id: int, data: DailyEntryReview, user: User =
         raise HTTPException(status_code=409, detail="Este parte ya fue revisado")
     if data.approved_quantity > entry.reported_quantity:
         raise HTTPException(status_code=422, detail="No podés aprobar más unidades que las informadas")
-    assignment = await db.get(ProductionAssignment, entry.assignment_id)
+    assignment = await db.scalar(
+        select(ProductionAssignment)
+        .where(ProductionAssignment.id == entry.assignment_id)
+        .with_for_update()
+    )
     order_item = await db.get(ProductionOrderItem, assignment.production_order_item_id)
+    already_approved = await db.scalar(
+        select(func.coalesce(func.sum(DailyProductionEntry.approved_quantity), 0))
+        .where(
+            DailyProductionEntry.assignment_id == assignment.id,
+            DailyProductionEntry.id != entry.id,
+        )
+    )
+    if Decimal(str(already_approved or 0)) + data.approved_quantity > assignment.assigned_quantity:
+        raise HTTPException(
+            status_code=409,
+            detail="La cantidad aprobada supera el total asignado",
+        )
     if data.approved_quantity > 0:
         from app.api.inventory import _record
         await _record(db, user, InventoryItemType.VARIANT, order_item.variant_id,
